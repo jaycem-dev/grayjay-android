@@ -1296,10 +1296,15 @@ class MainActivity : AppCompatActivity, IWithResultLauncher {
     fun navigate(segment: MainFragment, parameter: Any? = null, withHistory: Boolean = true, isBack: Boolean = false) {
         Logger.i(TAG, "Navigate to $segment (parameter=$parameter, withHistory=$withHistory, isBack=$isBack)")
 
-        if (segment != fragCurrent && (segment is SourcesFragment || segment is SettingsFragment) && SettingsLock.requiresUnlock(this)) {
-            val description = if (segment is SourcesFragment)
-                getString(R.string.settings_lock_auth_sources_description) else
-                getString(R.string.settings_lock_auth_description);
+        //Back navigation stays within an area that was already unlocked, so it should not prompt again.
+        val staysInUnlockedSearchArea = isSearchDestination(segment) && isSearchDestination(fragCurrent);
+        if (!isBack && segment != fragCurrent && isProtectedDestination(segment) && !staysInUnlockedSearchArea && SettingsLock.requiresUnlock(this)) {
+            val description = when (segment) {
+                is SourcesFragment -> getString(R.string.settings_lock_auth_sources_description)
+                is CreatorsFragment -> getString(R.string.settings_lock_auth_creators_description)
+                is SuggestionsFragment -> getString(R.string.settings_lock_auth_search_description)
+                else -> getString(R.string.settings_lock_auth_description)
+            };
             SettingsLock.authenticate(this, getString(R.string.settings_lock_auth_title), description, onSuccess = {
                 //Credentials were just confirmed, skip the gate for this navigation
                 navigateAuthorized(segment, parameter, withHistory, isBack);
@@ -1308,6 +1313,16 @@ class MainActivity : AppCompatActivity, IWithResultLauncher {
         }
 
         navigateAuthorized(segment, parameter, withHistory, isBack);
+    }
+
+    private fun isProtectedDestination(segment: MainFragment?): Boolean {
+        return segment is SourcesFragment || segment is SettingsFragment ||
+            segment is CreatorsFragment || segment is SuggestionsFragment;
+    }
+
+    private fun isSearchDestination(segment: MainFragment?): Boolean {
+        return segment is SuggestionsFragment || segment is ContentSearchResultsFragment ||
+            segment is CreatorSearchResultsFragment || segment is PlaylistSearchResultsFragment;
     }
 
     /**

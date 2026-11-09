@@ -13,7 +13,7 @@ import com.futo.platformplayer.states.StateApp
 
 /**
  * A system based lock on the settings of the app, using the device credentials (PIN, pattern, password or biometrics).
- * When enabled, every entry into the settings or sources tab requires confirming the device credentials.
+ * When enabled, every entry into the settings, sources, search or creators tab requires confirming the device credentials.
  * When no device credentials are configured, the lock is not enforced, since there would be nothing to verify.
  */
 object SettingsLock {

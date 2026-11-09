@@ -714,9 +714,11 @@
     </string-array>
     <string name="security">Seguridad</string>
     <string name="settings_lock">Bloquear ajustes</string>
-    <string name="settings_lock_description">Requiere el PIN, patrón o contraseña del dispositivo para cambiar los ajustes y abrir la pestaña de fuentes</string>
+    <string name="settings_lock_description">Requiere el PIN, patrón o contraseña del dispositivo para cambiar los ajustes y abrir las pestañas de fuentes, búsqueda y creadores</string>
     <string name="settings_lock_auth_title">Desbloquear</string>
     <string name="settings_lock_auth_description">Confirma las credenciales del dispositivo para cambiar los ajustes</string>
     <string name="settings_lock_auth_sources_description">Confirma las credenciales del dispositivo para abrir Fuentes</string>
+    <string name="settings_lock_auth_search_description">Confirma las credenciales del dispositivo para abrir Buscar</string>
+    <string name="settings_lock_auth_creators_description">Confirma las credenciales del dispositivo para abrir Creadores</string>
     <string name="settings_lock_no_lockscreen">Establece un PIN, patrón o contraseña del dispositivo para que este ajuste tenga efecto</string>
 </resources>

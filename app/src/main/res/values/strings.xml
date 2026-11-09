@@ -1292,9 +1292,11 @@
     <string name="profile_saved_successfully">Profile saved successfully</string>
     <string name="security">Security</string>
     <string name="settings_lock">Lock Settings</string>
-    <string name="settings_lock_description">Require your device PIN, pattern or password to change settings and to open the Sources tab</string>
+    <string name="settings_lock_description">Require your device PIN, pattern or password to change settings and to open the Sources, Search and Creators tabs</string>
     <string name="settings_lock_auth_title">Unlock</string>
     <string name="settings_lock_auth_description">Confirm your device credentials to change settings</string>
     <string name="settings_lock_auth_sources_description">Confirm your device credentials to open Sources</string>
+    <string name="settings_lock_auth_search_description">Confirm your device credentials to open Search</string>
+    <string name="settings_lock_auth_creators_description">Confirm your device credentials to open Creators</string>
     <string name="settings_lock_no_lockscreen">Set a device PIN, pattern or password for this setting to be effective</string>
 </resources>
