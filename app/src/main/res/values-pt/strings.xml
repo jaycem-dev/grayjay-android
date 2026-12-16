@@ -1236,11 +1236,10 @@
 
     <string name="security">Segurança</string>
     <string name="settings_lock">Bloquear configurações</string>
-    <string name="settings_lock_description">Exige o PIN, padrão ou senha do dispositivo para alterar as configurações e abrir as abas de Fontes, Pesquisar e Criadores</string>
+    <string name="settings_lock_description">Defina um PIN do Grayjay para bloquear Configurações, Fontes, Pesquisar e Criadores</string>
     <string name="settings_lock_auth_title">Desbloquear</string>
-    <string name="settings_lock_auth_description">Confirme as credenciais do dispositivo para alterar as configurações</string>
-    <string name="settings_lock_auth_sources_description">Confirme as credenciais do dispositivo para abrir as Fontes</string>
-    <string name="settings_lock_auth_search_description">Confirme as credenciais do dispositivo para abrir Pesquisar</string>
-    <string name="settings_lock_auth_creators_description">Confirme as credenciais do dispositivo para abrir Criadores</string>
-    <string name="settings_lock_no_lockscreen">Defina um PIN, padrão ou senha do dispositivo para que esta configuração tenha efeito</string>
+    <string name="settings_lock_auth_description">Digite o PIN do Grayjay para abrir Configurações</string>
+    <string name="settings_lock_auth_sources_description">Digite o PIN do Grayjay para abrir Fontes</string>
+    <string name="settings_lock_auth_search_description">Digite o PIN do Grayjay para abrir Pesquisar</string>
+    <string name="settings_lock_auth_creators_description">Digite o PIN do Grayjay para abrir Criadores</string>
 </resources>

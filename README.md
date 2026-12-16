@@ -1,6 +1,6 @@
 # PlatformPlayer
 
-> This repository is a **soft fork** of [FUTO's Grayjay for Android](https://github.com/futo-org/grayjay-android), rebased onto each FUTO release tag. It adds a small feature: a settings lock that requires the device PIN, pattern or password (device credentials) before opening the **Settings**, **Sources**, **Search** or **Creators** tabs, to prevent settings modification and content browsing on shared devices.
+> This repository is a **soft fork** of [FUTO's Grayjay for Android](https://github.com/futo-org/grayjay-android), rebased onto each FUTO release tag. Set a Grayjay PIN under **Settings → Security → Lock Settings** to protect the **Settings**, **Sources**, **Search**, and **Creators** tabs. If you used the previous device lock, set a new PIN here.
 
 The FUTO media app endeavours creating infrastructure for creators to have their content hosted by someone else but at the same time having creators retain full ownership of their content. We want creators to feel like they are publishing to the world, and we want multiple indexers competing with each other to do a good job connecting consumers to creators and their content.
 

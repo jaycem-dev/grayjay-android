@@ -1,120 +1,173 @@
-package com.futo.platformplayer;
+package com.futo.platformplayer
 
-import android.app.Activity
-import android.app.KeyguardManager
 import android.content.Context
-import android.os.Build
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
+import android.text.InputType
+import android.util.AtomicFile
+import android.view.WindowManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import androidx.appcompat.app.AlertDialog
 import com.futo.platformplayer.activities.MainActivity
 import com.futo.platformplayer.logging.Logger
-import com.futo.platformplayer.states.StateApp
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
-/**
- * A system based lock on the settings of the app, using the device credentials (PIN, pattern, password or biometrics).
- * When enabled, every entry into the settings, sources, search or creators tab requires confirming the device credentials.
- * When no device credentials are configured, the lock is not enforced, since there would be nothing to verify.
- */
 object SettingsLock {
-    private var _authenticating = false;
+    private const val SALT_SIZE = 16
+    private const val HASH_SIZE = 32
+    private const val ITERATIONS = 131_072
+    private var activeDialog: AlertDialog? = null
 
-    fun isDeviceSecure(context: Context): Boolean {
-        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?: return false;
-        return keyguard.isDeviceSecure;
-    }
+    private fun pinFile(context: Context) = AtomicFile(File(context.noBackupFilesDir, "settings-pin"))
 
-    fun isLocked(context: Context): Boolean {
-        if (!Settings.instance.security.settingsLock)
-            return false;
-        return isDeviceSecure(context);
-    }
+    fun requiresUnlock(context: Context) = pinFile(context).baseFile.exists()
 
-    fun requiresUnlock(context: Context): Boolean {
-        return isLocked(context);
-    }
-
-    /**
-     * Clears an authentication that was interrupted by the activity being destroyed.
-     */
     fun reset() {
-        _authenticating = false;
+        activeDialog?.dismiss()
+        activeDialog = null
     }
 
-    /**
-     * Processes a locked interaction (setting change, button, tab navigation).
-     * Returns true when the interaction can proceed right away,
-     * otherwise starts the device credentials authentication and returns false.
-     * Reached callbacks are invoked when the authentication result is received.
-     */
-    fun processInteraction(context: Context, description: String? = null, onSuccess: (() -> Unit)? = null, onFailure: (() -> Unit)? = null): Boolean {
-        if (!requiresUnlock(context))
-            return true;
-
-        val activity = context as? Activity ?: StateApp.instance.activity;
-        if (activity is MainActivity)
-            authenticate(activity, activity.getString(R.string.settings_lock_auth_title), description ?: activity.getString(R.string.settings_lock_auth_description), onSuccess, onFailure);
-        else {
-            Logger.i(TAG, "Unable to start authentication, no activity available");
-            onFailure?.invoke();
+    fun authenticate(activity: MainActivity, description: Int, onSuccess: () -> Unit) {
+        val pin = pinInput(activity, R.string.settings_lock_pin)
+        showDialog(activity, R.string.settings_lock_auth_title, description, listOf(pin)) {
+            val value = pin.text.toString()
+            val matches = isValidPin(value) && accessPinFile(activity) {
+                val stored = pinFile(activity).readFully()
+                stored.size == SALT_SIZE + HASH_SIZE && MessageDigest.isEqual(
+                    stored.copyOfRange(SALT_SIZE, stored.size),
+                    hashPin(value, stored.copyOfRange(0, SALT_SIZE))
+                )
+            }
+            if (matches) {
+                reset()
+                onSuccess()
+            } else {
+                pin.selectAll()
+                pin.error = activity.getString(R.string.settings_lock_wrong_pin)
+            }
         }
-        return false;
     }
 
-    fun authenticate(activity: MainActivity, title: String, description: String, onSuccess: (() -> Unit)? = null, onFailure: (() -> Unit)? = null) {
-        if (_authenticating) {
-            Logger.i(TAG, "Authentication already in progress, ignoring request");
-            return;
-        }
-
-        _authenticating = true;
-        Logger.i(TAG, "Starting authentication: $title / $description");
-        val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                _authenticating = false;
-                Logger.i(TAG, "Settings unlocked");
-                try {
-                    onSuccess?.invoke();
-                } catch (e: Throwable) {
-                    Logger.e(TAG, "Failure in unlock callback", e);
-                }
+    fun manage(activity: MainActivity) {
+        if (requiresUnlock(activity)) {
+            authenticate(activity, R.string.settings_lock_auth_manage_description) {
+                setPin(activity, replacing = true)
             }
-
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                _authenticating = false;
-                Logger.i(TAG, "Authentication error $errorCode: $errString");
-                try {
-                    onFailure?.invoke();
-                } catch (e: Throwable) {
-                    Logger.e(TAG, "Failure in unlock callback", e);
-                }
-            }
-
-            override fun onAuthenticationFailed() {
-                //Biometric not recognized, keep the prompt open so the user can retry
-                Logger.i(TAG, "Authentication failed, retrying");
-            }
-        };
-
-        val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback);
-        val builder = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .setDescription(description);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL);
         } else {
-            @Suppress("DEPRECATION")
-            builder.setDeviceCredentialAllowed(true);
-        }
-
-        try {
-            prompt.authenticate(builder.build());
-        } catch (e: Throwable) {
-            _authenticating = false;
-            Logger.e(TAG, "Failed to start authentication", e);
-            onFailure?.invoke();
+            setPin(activity, replacing = false)
         }
     }
 
-    private const val TAG = "SettingsLock";
+    private fun setPin(activity: MainActivity, replacing: Boolean) {
+        val pin = pinInput(activity, R.string.settings_lock_new_pin)
+        val confirmation = pinInput(activity, R.string.settings_lock_confirm_pin)
+        showDialog(
+            activity, R.string.settings_lock, R.string.settings_lock_pin_length,
+            listOf(pin, confirmation), allowRemoval = replacing
+        ) { dialog ->
+            val value = pin.text.toString()
+            when {
+                !isValidPin(value) -> pin.error = activity.getString(R.string.settings_lock_pin_length)
+                value != confirmation.text.toString() ->
+                    confirmation.error = activity.getString(R.string.settings_lock_pin_mismatch)
+                savePin(activity, value) -> dialog.dismiss()
+            }
+        }
+    }
+
+    private fun showDialog(
+        activity: MainActivity,
+        title: Int,
+        message: Int,
+        inputs: List<EditText>,
+        allowRemoval: Boolean = false,
+        onConfirm: (AlertDialog) -> Unit
+    ) {
+        if (activeDialog != null || activity.isFinishing || activity.isDestroyed)
+            return
+
+        val fields = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = 24.dp(resources)
+            setPadding(padding, 0, padding, 0)
+            inputs.forEach { addView(it) }
+        }
+        val builder = AlertDialog.Builder(activity)
+            .setTitle(title)
+            .setMessage(message)
+            .setView(fields)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.confirm, null)
+        if (allowRemoval)
+            builder.setNeutralButton(R.string.settings_lock_remove_pin, null)
+
+        val dialog = builder.create()
+        activeDialog = dialog
+        dialog.setOnDismissListener {
+            if (activeDialog === dialog)
+                activeDialog = null
+        }
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        inputs.first().requestFocus()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { onConfirm(dialog) }
+        if (allowRemoval) {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val file = pinFile(activity)
+                file.delete()
+                if (file.baseFile.exists())
+                    UIDialogs.toast(activity, activity.getString(R.string.settings_lock_storage_error))
+                else
+                    dialog.dismiss()
+            }
+        }
+    }
+
+    private fun pinInput(context: Context, label: Int) = EditText(context).apply {
+        setHint(label)
+        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        isSaveEnabled = false
+        importantForAutofill = EditText.IMPORTANT_FOR_AUTOFILL_NO
+    }
+
+    private fun isValidPin(pin: String) = pin.length in 4..8 && pin.all { it in '0'..'9' }
+
+    private fun savePin(activity: MainActivity, pin: String) = accessPinFile(activity) {
+        val salt = ByteArray(SALT_SIZE)
+        SecureRandom().nextBytes(salt)
+        val bytes = salt + hashPin(pin, salt)
+        val file = pinFile(activity)
+        val stream = file.startWrite()
+        try {
+            stream.write(bytes)
+            file.finishWrite(stream)
+        } catch (error: IOException) {
+            file.failWrite(stream)
+            throw error
+        }
+        true
+    }
+
+    private inline fun accessPinFile(activity: MainActivity, action: () -> Boolean): Boolean {
+        return try {
+            action()
+        } catch (error: IOException) {
+            Logger.e("SettingsLock", "Could not access the PIN file", error)
+            UIDialogs.toast(activity, activity.getString(R.string.settings_lock_storage_error))
+            false
+        }
+    }
+
+    private fun hashPin(pin: String, salt: ByteArray): ByteArray {
+        val key = PBEKeySpec(pin.toCharArray(), salt, ITERATIONS, HASH_SIZE * Byte.SIZE_BITS)
+        return try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(key).encoded
+        } finally {
+            key.clearPassword()
+        }
+    }
 }

@@ -1300,15 +1300,14 @@ class MainActivity : AppCompatActivity, IWithResultLauncher {
         val staysInUnlockedSearchArea = isSearchDestination(segment) && isSearchDestination(fragCurrent);
         if (!isBack && segment != fragCurrent && isProtectedDestination(segment) && !staysInUnlockedSearchArea && SettingsLock.requiresUnlock(this)) {
             val description = when (segment) {
-                is SourcesFragment -> getString(R.string.settings_lock_auth_sources_description)
-                is CreatorsFragment -> getString(R.string.settings_lock_auth_creators_description)
-                is SuggestionsFragment -> getString(R.string.settings_lock_auth_search_description)
-                else -> getString(R.string.settings_lock_auth_description)
+                is SourcesFragment -> R.string.settings_lock_auth_sources_description
+                is CreatorsFragment -> R.string.settings_lock_auth_creators_description
+                is SuggestionsFragment -> R.string.settings_lock_auth_search_description
+                else -> R.string.settings_lock_auth_description
             };
-            SettingsLock.authenticate(this, getString(R.string.settings_lock_auth_title), description, onSuccess = {
-                //Credentials were just confirmed, skip the gate for this navigation
+            SettingsLock.authenticate(this, description) {
                 navigateAuthorized(segment, parameter, withHistory, isBack);
-            });
+            };
             return;
         }
 

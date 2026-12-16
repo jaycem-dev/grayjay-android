@@ -187,8 +187,10 @@ class Settings : FragmentedStorageFileJson() {
     var security = SecuritySettings();
     @Serializable
     class SecuritySettings {
-        @FormField(R.string.settings_lock, FieldForm.TOGGLE, R.string.settings_lock_description, 0, "settings_lock")
-        var settingsLock: Boolean = false;
+        @FormField(R.string.settings_lock, FieldForm.BUTTON, R.string.settings_lock_description, 0, "settings_lock")
+        fun managePin() {
+            StateApp.instance.activity?.let { SettingsLock.manage(it) }
+        }
     }
 
     @FormField(R.string.language, "group", -1, 0)
